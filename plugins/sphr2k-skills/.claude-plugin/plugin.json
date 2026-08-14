@@ -1,0 +1,6 @@
+{
+  "name": "sphr2k-skills",
+  "description": "Reusable Claude Code workflows for design review and strict OpenSpec implementation",
+  "version": "1.0.0",
+  "author": { "name": "sphr2k" }
+}
