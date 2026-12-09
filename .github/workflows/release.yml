@@ -1,0 +1,62 @@
+name: Release skills
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+    inputs:
+      approve_v1:
+        description: Approve the first v1 release
+        type: boolean
+        default: false
+concurrency:
+  group: skills-release
+  cancel-in-progress: false
+permissions: {}
+jobs:
+  plan:
+    permissions:
+      contents: write
+    uses: sphr2k/ci/.github/workflows/release-plan.yml@3ab4a71ea529d679d2b8586bedc60123579f3cfd
+    with:
+      approve-v1: ${{ inputs.approve_v1 == true }}
+      shipped-paths: '["plugins/sphr2k-skills/skills", ".github/workflows/release.yml", ".github/scripts/release-skills.sh"]'
+  publish:
+    needs: plan
+    if: needs.plan.outputs.mode == 'build' || needs.plan.outputs.mode == 'recover'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: sphr2k/ci
+          ref: 3ab4a71ea529d679d2b8586bedc60123579f3cfd
+          path: .ci
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92
+        with:
+          install: false
+          cache: false
+      - run: .ci/scripts/install-tools.sh oras cosign gh
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Publish signed skills
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          RELEASE_ID: ${{ needs.plan.outputs.release-id }}
+          NOTES: ${{ needs.plan.outputs.notes }}
+        run: bash .github/scripts/release-skills.sh
